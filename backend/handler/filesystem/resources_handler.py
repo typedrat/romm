@@ -11,10 +11,7 @@ from anyio import Path as AnyioPath
 from fastapi import HTTPException, status
 from PIL import Image, ImageFile, UnidentifiedImageError
 
-from adapters.services.arcadedb import (
-    media_download_slot as arcadedb_media_download_slot,
-)
-from adapters.services.screenscraper import media_download_slot
+from adapters.services.media_download import media_download_slot
 from config import (
     ENABLE_SCHEDULED_CONVERT_IMAGES_TO_WEBP,
     MAX_ASSET_UPLOAD_SIZE_BYTES,
@@ -392,14 +389,11 @@ class FSResourcesHandler(FSHandler):
             httpx_client = ctx_httpx_client.get()
             downloaded = False
             try:
-                async with (
-                    arcadedb_media_download_slot(url_cover) as report_arcadedb_status,
-                    media_download_slot(url_cover) as timeout,
-                ):
+                async with media_download_slot(url_cover) as slot:
                     async with httpx_client.stream(
-                        "GET", url_cover, timeout=timeout
+                        "GET", url_cover, timeout=slot.timeout
                     ) as response:
-                        await report_arcadedb_status(response.status_code)
+                        await slot.report_status(response.status_code)
                         if response.status_code == status.HTTP_200_OK:
                             if not _check_content_type(response, ("image/",), "cover"):
                                 return None
@@ -637,15 +631,12 @@ class FSResourcesHandler(FSHandler):
             httpx_client = ctx_httpx_client.get()
             try:
                 async with (
-                    arcadedb_media_download_slot(
-                        url_screenhot
-                    ) as report_arcadedb_status,
-                    media_download_slot(url_screenhot) as timeout,
+                    media_download_slot(url_screenhot) as slot,
                     httpx_client.stream(
-                        "GET", url_screenhot, timeout=timeout
+                        "GET", url_screenhot, timeout=slot.timeout
                     ) as response,
                 ):
-                    await report_arcadedb_status(response.status_code)
+                    await slot.report_status(response.status_code)
                     if response.status_code == status.HTTP_200_OK:
                         if not _check_content_type(response, ("image/",), "screenshot"):
                             return False
@@ -761,11 +752,12 @@ class FSResourcesHandler(FSHandler):
             httpx_client = ctx_httpx_client.get()
             try:
                 async with (
-                    arcadedb_media_download_slot(url_manual) as report_arcadedb_status,
-                    media_download_slot(url_manual) as timeout,
-                    httpx_client.stream("GET", url_manual, timeout=timeout) as response,
+                    media_download_slot(url_manual) as slot,
+                    httpx_client.stream(
+                        "GET", url_manual, timeout=slot.timeout
+                    ) as response,
                 ):
-                    await report_arcadedb_status(response.status_code)
+                    await slot.report_status(response.status_code)
                     if response.status_code == status.HTTP_200_OK:
                         if not _check_content_type(
                             response,
@@ -934,11 +926,12 @@ class FSResourcesHandler(FSHandler):
                 httpx_client = ctx_httpx_client.get()
                 try:
                     async with (
-                        media_download_slot(url_media) as timeout,
+                        media_download_slot(url_media) as slot,
                         httpx_client.stream(
-                            "GET", url_media, timeout=timeout
+                            "GET", url_media, timeout=slot.timeout
                         ) as response,
                     ):
+                        await slot.report_status(response.status_code)
                         if response.status_code == status.HTTP_200_OK:
                             if not _check_content_type(
                                 response,
