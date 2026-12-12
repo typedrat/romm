@@ -449,6 +449,7 @@ class RomLookups:
             )
 
         return GogRom(gog_id=None)
+
     async def fetch_arcadedb_rom(self) -> ArcadeDBRom:
         if self.attempts(MetadataSource.ARCADEDB):
             arcadedb_id = self.stored_id(MetadataSource.ARCADEDB)

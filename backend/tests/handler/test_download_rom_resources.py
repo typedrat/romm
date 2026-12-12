@@ -359,6 +359,8 @@ async def test_steam_achievement_icons_are_skipped_when_steam_is_not_a_source(
     await _download(_steam_rom(), [MetadataSource.IGDB])
 
     resources.store_achievement_image.assert_not_awaited()
+
+
 ARCADEDB_FLYER = "https://adb.arcadeitalia.net/?mame=sf2ce&type=flyer"
 
 

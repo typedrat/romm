@@ -57,8 +57,8 @@ from utils.roms_columns import (
     GOG_ONLY_FED_COLUMNS,
     ROMS_METADATA_VIEW_COLUMNS,
     STEAM_METADATA_COLUMN,
-    arcadedb_fed_columns,
     STORE_FED_COLUMNS,
+    arcadedb_fed_columns,
     drop_roms_columns,
     ensure_roms_columns,
     gog_fed_columns,
@@ -1093,6 +1093,8 @@ def test_the_gog_identity_keys_revision_groups_a_platforms_copies(
             installer.id: installer.id,
             installed.id: installer.id,
         }
+
+
 def test_the_arcadedb_revision_downgrades_its_rows_back_out_of_the_facets(
     platform: Platform,
 ):

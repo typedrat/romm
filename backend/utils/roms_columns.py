@@ -674,7 +674,10 @@ def arcadedb_fed_columns(pg: bool, *, with_arcadedb: bool) -> list[GeneratedColu
         *store_fed_columns(pg, with_steam=True, with_arcadedb=with_arcadedb),
         *gog_fed_columns(pg, with_gog=True, with_arcadedb=with_arcadedb),
     ]
-    names = {*ARCADEDB_FED_COLUMNS, rom_unset_flag_column("generated_first_release_date")}
+    names = {
+        *ARCADEDB_FED_COLUMNS,
+        rom_unset_flag_column("generated_first_release_date"),
+    }
     return [column for column in columns if column.name in names] + [
         player_count_column(pg, arcadedb=with_arcadedb)
     ]
