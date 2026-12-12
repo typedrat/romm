@@ -4,7 +4,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { RomArcadeDBMetadata } from "@/__generated__";
-import { RCollapsible, RTag } from "@/lib";
+import { RCollapsible, RTag, type RTagTone } from "@/lib";
 import { METADATA_PROVIDER_INFO } from "@/utils/metadataProviderInfo";
 
 defineOptions({ inheritAttrs: false });
@@ -17,11 +17,10 @@ const ARCADEDB_URL = METADATA_PROVIDER_INFO.find(
   (info) => info.key === "arcadedb",
 )?.website;
 
-type Tone = "success" | "warning" | "danger" | "neutral";
-type Fact = { key: string; label: string; value: string; tone?: Tone };
+type Fact = { key: string; label: string; value: string; tone?: RTagTone };
 
 // MAME's driver status, which Arcade Database sends in upper case.
-const EMULATION_STATUS: Record<string, { labelKey: string; tone: Tone }> = {
+const EMULATION_STATUS: Record<string, { labelKey: string; tone: RTagTone }> = {
   good: { labelKey: "rom.arcade-emulation-good", tone: "success" },
   imperfect: { labelKey: "rom.arcade-emulation-imperfect", tone: "warning" },
   preliminary: { labelKey: "rom.arcade-emulation-preliminary", tone: "danger" },
