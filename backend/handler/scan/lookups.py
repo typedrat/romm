@@ -426,7 +426,7 @@ class RomLookups:
             arcadedb_id = self.stored_id(MetadataSource.ARCADEDB)
             if arcadedb_id:
                 return await meta_arcadedb_handler.get_rom_by_id(arcadedb_id)
-            # The file name is the romset's short name, so its titles never match.
+            # Look up the file name itself: it is the romset's short name, which a parsed title never matches.
             return await meta_arcadedb_handler.get_rom(
                 self.rom_attrs["fs_name"], self.platform.slug
             )

@@ -433,7 +433,7 @@ class RomSchema(BaseModel):
     """The CSDb release ID, for Commodore 64 releases."""
     steam_id: int | None
     arcadedb_id: str | None
-    """The Arcade Database id, a MAME romset's short name."""
+    """The Arcade Database ID, a MAME romset's short name."""
     gamelist_id: str | None
     """A random ID generated for the ES-DE `gamelist.xml` entry when it was read."""
     libretro_id: str | None

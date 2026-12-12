@@ -348,7 +348,7 @@ class RomUpdateForm(BaseModel):
     steam_id: str | None = None
     """Steam app ID."""
     arcadedb_id: str | None = Field(default=None, max_length=ARCADEDB_ID_MAX_LENGTH)
-    """Arcade Database id, a MAME romset's short name."""
+    """Arcade Database ID, a MAME romset's short name."""
     libretro_id: str | None = None
     """Libretro thumbnail ID."""
     raw_igdb_metadata: str | None = None

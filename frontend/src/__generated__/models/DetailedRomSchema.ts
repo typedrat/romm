@@ -60,7 +60,7 @@ export type DetailedRomSchema = {
     csdb_id: (number | null);
     steam_id: (number | null);
     /**
-     * The Arcade Database id, a MAME romset's short name.
+     * The Arcade Database ID, a MAME romset's short name.
      */
     arcadedb_id: (string | null);
     /**

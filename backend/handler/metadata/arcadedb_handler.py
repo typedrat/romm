@@ -111,7 +111,7 @@ def clean_history(history: str) -> str:
 
 
 def history_summary(history: str, copyright_line: str) -> str:
-    """The history's opening section, credited, for use as a summary."""
+    """The history's opening section followed by its copyright line, for use as a summary."""
     text = clean_history(history)
     heading = _HISTORY_SECTION_HEADING.search(text)
     intro = (text[: heading.start()] if heading else text).strip()

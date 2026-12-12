@@ -106,7 +106,7 @@ async def test_query_mame_raises_on_a_reply_that_is_not_an_object(
     server, monkeypatch: pytest.MonkeyPatch
 ):
     fake, service = server
-    # Tests raise on any drift by default; production logs it and reads on.
+    # Tests raise on any drift by default; production logs it and carries on.
     monkeypatch.setattr(response_validation, "RAISE_ON_MISMATCH", False)
     fake.replies[ENDPOINT] = [(200, b"[]")]
 

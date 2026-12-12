@@ -1,6 +1,6 @@
 """Arcade Database metadata: each ROM's romset id and metadata
 
-Arcade Database feeds the facet chains at the lowest precedence, and no row has
+Arcade Database feeds the facet chains at the lowest precedence, and no ROM has
 its metadata yet, so the upgrade leaves every derived value as it was.
 
 Revision ID: 0165_arcadedb_metadata
@@ -50,7 +50,7 @@ _VC_TABLE = "virtual_collection_roms"
 _VC_NAME_MAX_LENGTH = 400
 _VC_COLUMNS = "rom_id, type, name, path_cover_s, path_cover_l, created_at, updated_at"
 
-# Mirrored into roms_facets by the triggers: 0148's list, in its order.
+# The columns the triggers mirror into roms_facets, as 0148 lists them and in its order.
 _BASE_MIRRORED_COLUMNS = [
     ("platform_id", "platform_id"),
     ("genres", "generated_genres"),
@@ -133,7 +133,7 @@ def _matched_rom_ids(conn: sa.Connection) -> list[int]:
 
 
 def _vc_rows(pg: bool, ids: str) -> str:
-    """Membership rows for the given ROMs, per 0112's shape."""
+    """The virtual collection membership rows for the given ROMs, in 0112's shape."""
     branches = []
     for type_, column in _VC_TYPES:
         if pg:

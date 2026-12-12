@@ -649,7 +649,7 @@ async def _identify_rom(
         if has_arcadedb_media(
             rom.url_cover, rom.url_screenshots
         ) and await is_arcadedb_media_pending(rom.id):
-            # Unchanged URLs fetch only the files that are missing on disk.
+            # Passing the current URLs as the previous ones downloads only the missing files.
             await download_rom_resources(
                 added_rom=rom,
                 previous_url_cover=rom.url_cover,

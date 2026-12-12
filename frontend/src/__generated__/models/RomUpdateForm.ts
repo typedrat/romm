@@ -60,7 +60,7 @@ export type RomUpdateForm = {
      */
     steam_id?: (string | null);
     /**
-     * Arcade Database id, a MAME romset's short name.
+     * Arcade Database ID, a MAME romset's short name.
      */
     arcadedb_id?: (string | null);
     /**

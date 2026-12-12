@@ -1,7 +1,7 @@
 """Client for the Arcade Database (adb.arcadeitalia.net) scraper API, by motoschifo.
 
-The service asks for one request at a time per IP and a stop on its 509 and 503
-replies, so calls are serialized and pause after either.
+The service asks for one request at a time per IP, and for clients to stop after
+a 509 or 503 reply, so calls are serialized and pause after either.
 """
 
 import http
@@ -29,7 +29,7 @@ ARCADEDB_BASE_URL: Final = f"https://{ARCADEDB_HOST}"
 ARCADEDB_SCRAPER_URL: Final = f"{ARCADEDB_BASE_URL}/service_scraper.php"
 ARCADEDB_REQUEST_TIMEOUT: Final[int] = 30
 
-# No published rate limit, but server resources are limited.
+# The service publishes no rate limit, but its server resources are limited.
 ARCADEDB_MAX_REQUESTS_PER_SECOND: Final[float] = 1
 # Pauses after a reply that says the service can't take more requests for now.
 ARCADEDB_BANDWIDTH_PAUSE_SECONDS: Final[float] = 60 * 60
@@ -85,8 +85,8 @@ def _pause_if_refused(status_code: int) -> bool:
         return False
     reason, seconds = reason_and_seconds
     log.warning(
-        "%s %s, pausing requests for %ss; artwork skipped "
-        "meanwhile is downloaded by the next scan",
+        "%s %s, pausing requests for %ss; the next scan "
+        "downloads any artwork skipped until then",
         ARCADEDB_PROVIDER,
         reason,
         seconds,

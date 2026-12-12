@@ -423,7 +423,7 @@ class FSResourcesHandler(FSHandler):
                 return None
 
             if arcadedb_refused:
-                # A cover left by an earlier URL would stop the next scan refetching this one.
+                # A cover left by an earlier URL would stop the next scan from refetching this one.
                 for path in (big_path, small_path):
                     await self._discard_file(path)
                 return None

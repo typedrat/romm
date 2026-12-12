@@ -1020,7 +1020,7 @@ def _late_sources(expression: str) -> set[str]:
 
 def _reads_late(column: ReflectedColumn) -> set[str]:
     """The providers joined after 0098 that a reflected generated column reads."""
-    # A column the engine did not report as generated reads none, so
+    # A column the engine did not report as generated reads no provider, so
     # `ensure_roms_columns` rebuilds it rather than raising.
     computed = column.get("computed")
     return _late_sources(str(computed.get("sqltext", ""))) if computed else set()
