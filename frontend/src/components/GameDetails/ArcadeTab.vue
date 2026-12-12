@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// ArcadeDetails: what Arcade Database knows about a MAME romset (controls,
+// ArcadeTab: what Arcade Database knows about a MAME romset (controls,
 // screen, emulation status, history), credited as the service asks.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { RomArcadeDBMetadata } from "@/__generated__";
-import { RCollapsible, RTag, type RTagTone } from "@/lib";
+import { RIcon, RTag, type RTagTone } from "@/lib";
 import { METADATA_PROVIDER_INFO } from "@/utils/metadataProviderInfo";
 
 defineOptions({ inheritAttrs: false });
@@ -26,12 +26,28 @@ const EMULATION_STATUS: Record<string, { labelKey: string; tone: RTagTone }> = {
   preliminary: { labelKey: "rom.arcade-emulation-preliminary", tone: "danger" },
 };
 
+// One screen in MAME's notation, like "384x224px @59.637405Hz R270"; the
+// rotation repeats the orientation, so it is dropped.
+const SCREEN_MODE = /(\d+)x(\d+)px\s*@\s*([\d.]+)\s*Hz/gi;
+
+function screenModes(resolution: string): string {
+  const modes = [...resolution.matchAll(SCREEN_MODE)].map(
+    ([, width, height, hz]) =>
+      `${width}×${height} · ${Number(hz).toFixed(2)} Hz`,
+  );
+  return modes.length ? modes.join(", ") : resolution;
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const facts = computed<Fact[]>(() => {
   const m = props.metadata;
   const out: Fact[] = [];
 
   const controls = [
-    m.controls,
+    m.controls ? capitalize(m.controls) : "",
     m.buttons ? t("rom.arcade-buttons-n", { n: m.buttons }, m.buttons) : "",
   ].filter(Boolean);
   if (controls.length) {
@@ -42,7 +58,10 @@ const facts = computed<Fact[]>(() => {
     });
   }
 
-  const screen = [m.screen_orientation, m.screen_resolution].filter(Boolean);
+  const screen = [
+    m.screen_orientation,
+    m.screen_resolution ? screenModes(m.screen_resolution) : "",
+  ].filter(Boolean);
   if (screen.length) {
     out.push({
       key: "screen",
@@ -69,14 +88,6 @@ const facts = computed<Fact[]>(() => {
     });
   }
 
-  if (m.mame_version) {
-    out.push({
-      key: "mame",
-      label: t("rom.arcade-mame-version"),
-      value: m.mame_version,
-    });
-  }
-
   return out;
 });
 
@@ -91,39 +102,42 @@ const sourceUrl = computed(() => props.metadata.arcadedb_url || ARCADEDB_URL);
 </script>
 
 <template>
-  <div v-bind="$attrs" class="arcade-details">
-    <dl v-if="facts.length" class="arcade-details__facts">
-      <div v-for="fact in facts" :key="fact.key" class="arcade-details__fact">
-        <dt class="arcade-details__label">{{ fact.label }}</dt>
-        <dd class="arcade-details__value">
-          <RTag
-            v-if="fact.tone"
-            :tone="fact.tone"
-            size="small"
-            :text="fact.value"
-          />
-          <template v-else>{{ fact.value }}</template>
-        </dd>
-      </div>
-    </dl>
-
-    <RCollapsible
-      v-if="history"
-      :title="t('rom.arcade-history')"
-      icon="mdi-book-open-page-variant-outline"
+  <div v-bind="$attrs" class="arcade-tab">
+    <div
+      class="arcade-tab__body"
+      :class="{ 'arcade-tab__body--split': facts.length && history }"
     >
-      <div class="arcade-details__history">
-        <p class="arcade-details__history-text">{{ history }}</p>
-        <p v-if="historyCopyright" class="arcade-details__copyright">
+      <dl v-if="facts.length" class="arcade-tab__facts">
+        <div v-for="fact in facts" :key="fact.key" class="arcade-tab__fact">
+          <dt class="arcade-tab__label">{{ fact.label }}</dt>
+          <dd class="arcade-tab__value">
+            <RTag
+              v-if="fact.tone"
+              :tone="fact.tone"
+              size="small"
+              :text="fact.value"
+            />
+            <template v-else>{{ fact.value }}</template>
+          </dd>
+        </div>
+      </dl>
+
+      <section v-if="history" class="arcade-tab__history">
+        <h4 class="arcade-tab__heading">
+          <RIcon icon="mdi-book-open-page-variant-outline" size="14" />
+          {{ t("rom.arcade-history") }}
+        </h4>
+        <p class="arcade-tab__history-text">{{ history }}</p>
+        <p v-if="historyCopyright" class="arcade-tab__copyright">
           {{ historyCopyright }}
         </p>
-      </div>
-    </RCollapsible>
+      </section>
+    </div>
 
-    <i18n-t keypath="rom.arcade-credit" tag="p" class="arcade-details__credit">
+    <i18n-t keypath="rom.arcade-credit" tag="p" class="arcade-tab__credit">
       <template #source>
         <a
-          class="arcade-details__credit-link"
+          class="arcade-tab__credit-link"
           :href="sourceUrl"
           target="_blank"
           rel="noopener"
@@ -135,32 +149,45 @@ const sourceUrl = computed(() => props.metadata.arcadedb_url || ARCADEDB_URL);
 </template>
 
 <style scoped>
-.arcade-details {
+.arcade-tab {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 720px;
+  gap: 20px;
 }
 
-.arcade-details__facts {
+.arcade-tab__body {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px 20px;
+  gap: 24px;
+  align-items: start;
+}
+
+.arcade-tab__body--split {
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+}
+
+html[data-bp~="sm-and-down"] .arcade-tab__body--split {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.arcade-tab__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   margin: 0;
-  padding: 14px 16px;
+  padding: 16px;
   background: var(--r-color-bg-elevated);
   border: 1px solid var(--r-color-border);
   border-radius: var(--r-radius-lg);
 }
 
-.arcade-details__fact {
+.arcade-tab__fact {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.arcade-details__label {
+.arcade-tab__label {
   font-size: 10px;
   font-weight: var(--r-font-weight-bold);
   letter-spacing: 0.07em;
@@ -168,50 +195,63 @@ const sourceUrl = computed(() => props.metadata.arcadedb_url || ARCADEDB_URL);
   color: var(--r-color-fg-faint);
 }
 
-.arcade-details__value {
+.arcade-tab__value {
   margin: 0;
   font-size: 13px;
   color: var(--r-color-fg);
   overflow-wrap: anywhere;
 }
 
-.arcade-details__history {
+.arcade-tab__history {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 16px 16px;
+  min-width: 0;
+  max-width: 72ch;
 }
 
-.arcade-details__history-text {
+.arcade-tab__heading {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.65;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: var(--r-font-weight-bold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--r-color-fg-faint);
+}
+
+.arcade-tab__history-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
   color: var(--r-color-fg-secondary);
   white-space: pre-line;
 }
 
 /* The history's source asks for its copyright line under the text. */
-.arcade-details__copyright {
+.arcade-tab__copyright {
   margin: 0;
   font-size: 11.5px;
   color: var(--r-color-fg-faint);
   white-space: pre-line;
 }
 
-.arcade-details__credit {
+.arcade-tab__credit {
   margin: 0;
   font-size: 11.5px;
   font-style: italic;
   color: var(--r-color-fg-faint);
 }
 
-.arcade-details__credit-link {
+.arcade-tab__credit-link {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--r-color-border-strong);
   text-underline-offset: 2px;
 }
-.arcade-details__credit-link:hover {
+.arcade-tab__credit-link:hover {
   color: var(--r-color-fg-secondary);
 }
 </style>

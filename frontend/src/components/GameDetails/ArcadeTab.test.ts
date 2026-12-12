@@ -2,12 +2,12 @@ import { shallowMount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { RomArcadeDBMetadata } from "@/__generated__";
 import { RTag } from "@/lib";
-import ArcadeDetails from "./ArcadeDetails.vue";
+import ArcadeTab from "./ArcadeTab.vue";
 
 vi.mock("vue-i18n");
 
 function mount(metadata: RomArcadeDBMetadata) {
-  return shallowMount(ArcadeDetails, {
+  return shallowMount(ArcadeTab, {
     props: { metadata },
     global: {
       stubs: {
@@ -15,7 +15,6 @@ function mount(metadata: RomArcadeDBMetadata) {
           props: { text: String, tone: String },
           template: "<span>{{ text }}</span>",
         },
-        RCollapsible: { template: "<div><slot /></div>" },
         "i18n-t": true,
       },
     },
@@ -24,20 +23,44 @@ function mount(metadata: RomArcadeDBMetadata) {
 
 function fact(wrapper: ReturnType<typeof mount>, label: string) {
   const row = wrapper
-    .findAll(".arcade-details__fact")
+    .findAll(".arcade-tab__fact")
     .find((r) => r.find("dt").text() === label);
   return row?.find("dd");
 }
 
-describe("ArcadeDetails", () => {
-  it("joins the screen's orientation and resolution", () => {
+describe("ArcadeTab", () => {
+  it("spells out MAME's screen notation without the rotation", () => {
     const wrapper = mount({
-      screen_orientation: "Horizontal",
-      screen_resolution: "384x224",
+      screen_orientation: "Vertical",
+      screen_resolution: "384x224px @59.637405Hz R270",
     });
 
     expect(fact(wrapper, "rom.arcade-screen")?.text()).toBe(
-      "Horizontal · 384x224",
+      "Vertical · 384×224 · 59.64 Hz",
+    );
+  });
+
+  it("lists every screen of a multi-screen set", () => {
+    const wrapper = mount({
+      screen_resolution: "288x224px @60Hz R0, 288x224px @60Hz R0",
+    });
+
+    expect(fact(wrapper, "rom.arcade-screen")?.text()).toBe(
+      "288×224 · 60.00 Hz, 288×224 · 60.00 Hz",
+    );
+  });
+
+  it("keeps a screen value it can't parse as sent", () => {
+    const wrapper = mount({ screen_resolution: "Vector" });
+
+    expect(fact(wrapper, "rom.arcade-screen")?.text()).toBe("Vector");
+  });
+
+  it("capitalizes the controls", () => {
+    const wrapper = mount({ controls: "joystick (8-way)", buttons: 2 });
+
+    expect(fact(wrapper, "rom.arcade-controls")?.text()).toBe(
+      'Joystick (8-way) · rom.arcade-buttons-n:{"n":2}:2',
     );
   });
 
@@ -55,10 +78,10 @@ describe("ArcadeDetails", () => {
       history_copyright_short: "(C) arcade-history.com",
     });
 
-    expect(wrapper.find(".arcade-details__history-text").text()).toBe(
+    expect(wrapper.find(".arcade-tab__history-text").text()).toBe(
       "Released in 1992.",
     );
-    expect(wrapper.find(".arcade-details__copyright").text()).toBe(
+    expect(wrapper.find(".arcade-tab__copyright").text()).toBe(
       "(C) arcade-history.com",
     );
   });
@@ -66,6 +89,6 @@ describe("ArcadeDetails", () => {
   it("leaves the history out when there is none", () => {
     const wrapper = mount({ controls: "joystick (8-way)" });
 
-    expect(wrapper.find(".arcade-details__history").exists()).toBe(false);
+    expect(wrapper.find(".arcade-tab__history").exists()).toBe(false);
   });
 });
