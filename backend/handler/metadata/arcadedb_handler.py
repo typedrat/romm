@@ -8,7 +8,11 @@ import json
 import re
 from typing import Final, NotRequired, TypedDict, cast
 
-from adapters.services.arcadedb import ARCADEDB_BASE_URL, ArcadeDBService
+from adapters.services.arcadedb import (
+    ARCADEDB_BASE_URL,
+    ArcadeDBService,
+    is_arcadedb_url,
+)
 from adapters.services.arcadedb_types import ArcadeDBGame
 from config import ARCADEDB_API_ENABLED
 from handler.redis_handler import async_cache
@@ -79,6 +83,13 @@ def romset_name(fs_name: str) -> str | None:
     """The MAME short name a file or folder name stands for, if it can be one."""
     name = compute_file_name_no_ext(fs_name.strip()).lower()
     return name if ROMSET_NAME_REGEX.fullmatch(name) else None
+
+
+def has_media(url_cover: str | None, url_screenshots: list[str] | None) -> bool:
+    """True if any of the artwork URLs is served by Arcade Database."""
+    return is_arcadedb_url(url_cover) or any(
+        is_arcadedb_url(url) for url in url_screenshots or []
+    )
 
 
 async def mark_media_pending(rom_id: int) -> None:
@@ -170,7 +181,7 @@ def build_arcadedb_rom(game: ArcadeDBGame) -> ArcadeDBRom:
     return ArcadeDBRom(
         arcadedb_id=game_name,
         name=game.get("short_title") or compute_file_name_no_tags(title) or game_name,
-        summary=history_summary(history, copyright_short) if history else "",
+        summary=history_summary(history, copyright_short),
         url_cover=flyer or title_screen or ingame,
         url_screenshots=screenshots,
         arcadedb_metadata=metadata,
@@ -213,7 +224,7 @@ class ArcadeDBHandler(MetadataHandler):
         """Look a romset up by its MAME short name."""
         if not self.is_enabled():
             return ArcadeDBRom(arcadedb_id=None)
-        game_name = romset_name(str(arcadedb_id))
+        game_name = romset_name(arcadedb_id)
         if not game_name:
             return ArcadeDBRom(arcadedb_id=None)
         game = await self._query(game_name)
@@ -224,9 +235,6 @@ class ArcadeDBHandler(MetadataHandler):
 
     async def get_rom(self, fs_name: str, platform_slug: str) -> ArcadeDBRom:
         """Look a file up by the romset its name stands for."""
-        if not self.is_enabled() or platform_slug not in ARCADEDB_PLATFORMS:
+        if platform_slug not in ARCADEDB_PLATFORMS:
             return ArcadeDBRom(arcadedb_id=None)
-        game_name = romset_name(fs_name)
-        if not game_name:
-            return ArcadeDBRom(arcadedb_id=None)
-        return await self.get_rom_by_id(game_name)
+        return await self.get_rom_by_id(fs_name)

@@ -55,6 +55,7 @@ from handler.metadata import (
     meta_hltb_handler,
     meta_launchbox_handler,
 )
+from handler.metadata.arcadedb_handler import has_media as has_arcadedb_media
 from handler.metadata.arcadedb_handler import (
     is_media_pending as is_arcadedb_media_pending,
 )
@@ -645,7 +646,9 @@ async def _identify_rom(
             hydrated_rom = db_rom_handler.get_rom_simple(rom.id)
             if hydrated_rom is not None:
                 await emit_scanning_rom(audience, hydrated_rom, is_new=False)
-        if await is_arcadedb_media_pending(rom.id):
+        if has_arcadedb_media(
+            rom.url_cover, rom.url_screenshots
+        ) and await is_arcadedb_media_pending(rom.id):
             # Unchanged URLs fetch only the files that are missing on disk.
             await download_rom_resources(
                 added_rom=rom,

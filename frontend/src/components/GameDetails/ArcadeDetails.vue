@@ -5,6 +5,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { RomArcadeDBMetadata } from "@/__generated__";
 import { RCollapsible, RTag } from "@/lib";
+import { METADATA_PROVIDER_INFO } from "@/utils/metadataProviderInfo";
 
 defineOptions({ inheritAttrs: false });
 
@@ -12,7 +13,9 @@ const props = defineProps<{ metadata: RomArcadeDBMetadata }>();
 
 const { t } = useI18n();
 
-const ARCADEDB_URL = "https://adb.arcadeitalia.net";
+const ARCADEDB_URL = METADATA_PROVIDER_INFO.find(
+  (info) => info.key === "arcadedb",
+)?.website;
 
 type Tone = "success" | "warning" | "danger" | "neutral";
 type Fact = { key: string; label: string; value: string; tone?: Tone };

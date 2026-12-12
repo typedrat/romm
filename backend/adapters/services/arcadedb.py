@@ -35,6 +35,16 @@ ARCADEDB_MAX_REQUESTS_PER_SECOND: Final[float] = 1
 ARCADEDB_BANDWIDTH_PAUSE_SECONDS: Final[float] = 60 * 60
 ARCADEDB_MAINTENANCE_PAUSE_SECONDS: Final[float] = 5 * 60
 _BANDWIDTH_LIMIT_EXCEEDED: Final = 509
+_REFUSAL_PAUSES: Final[dict[int, tuple[str, float]]] = {
+    _BANDWIDTH_LIMIT_EXCEEDED: (
+        "bandwidth limit reached",
+        ARCADEDB_BANDWIDTH_PAUSE_SECONDS,
+    ),
+    http.HTTPStatus.SERVICE_UNAVAILABLE: (
+        "is unavailable",
+        ARCADEDB_MAINTENANCE_PAUSE_SECONDS,
+    ),
+}
 
 # Each scan job runs in its own work horse, so a pause is shared through Redis.
 ARCADEDB_PAUSE_KEY: Final = "romm:arcadedb:paused"
@@ -70,25 +80,19 @@ def is_arcadedb_url(url: str | None) -> bool:
 
 def _pause_if_refused(status_code: int) -> bool:
     """Start a pause if the reply says the service can't take more requests."""
-    if status_code == _BANDWIDTH_LIMIT_EXCEEDED:
-        log.warning(
-            "%s bandwidth limit reached, pausing requests for %ss; artwork skipped "
-            "meanwhile is downloaded by the next scan",
-            ARCADEDB_PROVIDER,
-            ARCADEDB_BANDWIDTH_PAUSE_SECONDS,
-        )
-        _pause(ARCADEDB_BANDWIDTH_PAUSE_SECONDS)
-        return True
-    if status_code == http.HTTPStatus.SERVICE_UNAVAILABLE:
-        log.warning(
-            "%s is unavailable, pausing requests for %ss; artwork skipped "
-            "meanwhile is downloaded by the next scan",
-            ARCADEDB_PROVIDER,
-            ARCADEDB_MAINTENANCE_PAUSE_SECONDS,
-        )
-        _pause(ARCADEDB_MAINTENANCE_PAUSE_SECONDS)
-        return True
-    return False
+    reason_and_seconds = _REFUSAL_PAUSES.get(status_code)
+    if reason_and_seconds is None:
+        return False
+    reason, seconds = reason_and_seconds
+    log.warning(
+        "%s %s, pausing requests for %ss; artwork skipped "
+        "meanwhile is downloaded by the next scan",
+        ARCADEDB_PROVIDER,
+        reason,
+        seconds,
+    )
+    _pause(seconds)
+    return True
 
 
 class ArcadeDBPausedError(Exception):

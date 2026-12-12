@@ -125,8 +125,10 @@ _FRANCHISES_SOURCES = [
 ]
 
 # The array chains 0165 appended Arcade Database to.
-_ARCADEDB_FED_ARRAYS = frozenset(
-    {"generated_genres", "generated_companies", "generated_franchises"}
+_ARCADEDB_FED_ARRAYS = (
+    "generated_genres",
+    "generated_companies",
+    "generated_franchises",
 )
 
 # Only IGDB supplies the tags and the vote count, plus `manual_metadata` so a
@@ -182,17 +184,11 @@ INDEXED_GENERATED_COLUMNS = [
 # The columns 0123 redefined to read Steam, and those 0165 redefined to read
 # Arcade Database. A table still carrying an older expression is rebuilt at the
 # current one.
-STEAM_FED_COLUMNS = [
-    *STEAM_FED_ARRAY_SOURCES,
-    "generated_first_release_date",
-    "generated_average_rating",
-]
+STEAM_FED_COLUMNS = [*STEAM_FED_ARRAY_SOURCES, *INDEXED_GENERATED_COLUMNS]
 ARCADEDB_FED_COLUMNS = [
-    "generated_genres",
-    "generated_companies",
-    "generated_franchises",
+    *_ARCADEDB_FED_ARRAYS,
     "generated_first_release_date",
-    "generated_player_count",
+    PLAYER_COUNT_COLUMN,
 ]
 
 # 0112 added the other two Steam-fed columns; the rest predate 5.3.0, so this
@@ -969,16 +965,14 @@ def drop_roms_columns(conn: sa.Connection) -> None:
         FULL_PATH_HASH_COLUMN,
     ]
     drop = [name for name in owned if name in present]
-    # The inherited columns go back to 0098 and 0112's chains. The player count
-    # goes back to 0098's chain below, which differs from the current one even
-    # without Arcade Database.
+    # The inherited columns go back to 0098 and 0112's chains.
     restored = [
         column
         for column in _select(
-            _fed_columns(pg, steam=False, arcadedb=False), sorted(INHERITED_COLUMNS)
+            _fed_columns(pg, steam=False, arcadedb=False),
+            sorted(INHERITED_COLUMNS - {PLAYER_COUNT_COLUMN}),
         )
         if column.name in INHERITED_COLUMNS
-        and column.name != PLAYER_COUNT_COLUMN
         and column.name in present
         and _reads_late(present[column.name])
     ]

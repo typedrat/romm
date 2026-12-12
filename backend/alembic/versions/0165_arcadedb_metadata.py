@@ -15,6 +15,7 @@ from alembic import op
 from models.rom import ARCADEDB_ID_MAX_LENGTH
 from utils.database import MIN_AGE_COLUMN, column_names, is_postgresql
 from utils.roms_columns import (
+    ARCADEDB_METADATA_COLUMN,
     ROMS_METADATA_VIEW_COLUMNS,
     TAG_COLUMNS,
     arcadedb_fed_columns,
@@ -29,7 +30,6 @@ branch_labels = None
 depends_on = None
 
 ARCADEDB_ID_COLUMN = "arcadedb_id"
-ARCADEDB_METADATA_COLUMN = "arcadedb_metadata"
 ARCADEDB_ID_INDEX = "idx_roms_arcadedb_id"
 BATCH_SIZE = 1000
 

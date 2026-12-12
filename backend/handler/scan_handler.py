@@ -34,6 +34,7 @@ from handler.metadata.arcadedb_handler import (
 from handler.metadata.arcadedb_handler import (
     clear_media_pending as clear_arcadedb_media_pending,
 )
+from handler.metadata.arcadedb_handler import has_media as has_arcadedb_media
 from handler.metadata.arcadedb_handler import (
     mark_media_pending as mark_arcadedb_media_pending,
 )
@@ -630,7 +631,10 @@ async def download_rom_resources(
             like ``ss_metadata``, so media whose source changed is fetched again.
     """
     url_screenshots = added_rom.url_screenshots or []
-    await clear_arcadedb_media_pending(added_rom.id)
+    if has_arcadedb_media(
+        previous_url_cover, previous_url_screenshots
+    ) or has_arcadedb_media(added_rom.url_cover, url_screenshots):
+        await clear_arcadedb_media_pending(added_rom.id)
     # Files are named by position, so a reorder is a change too.
     screenshots_changed = url_screenshots != (previous_url_screenshots or [])
 
