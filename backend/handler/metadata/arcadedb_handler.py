@@ -8,11 +8,7 @@ import json
 import re
 from typing import Final, NotRequired, TypedDict, cast
 
-from adapters.services.arcadedb import (
-    ARCADEDB_BASE_URL,
-    ArcadeDBService,
-    is_arcadedb_url,
-)
+from adapters.services.arcadedb import ARCADEDB_BASE_URL, ArcadeDBService
 from adapters.services.arcadedb_types import ArcadeDBGame
 from config import ARCADEDB_API_ENABLED
 from handler.redis_handler import async_cache
@@ -36,8 +32,6 @@ ARCADEDB_CACHE_TTL_SECONDS: Final = 30 * 24 * 60 * 60
 _MISS: Final = "{}"
 
 ARCADEDB_HEARTBEAT_ROMSET: Final = "pacman"
-# ROMs whose artwork was skipped while requests were paused, for the next scan.
-ARCADEDB_MEDIA_PENDING_KEY: Final = "romm:arcadedb:media_pending"
 
 # The history opens with a "published N years ago:" line, which goes stale, and
 # heads its later sections (technical notes, ports) like "- TECHNICAL -".
@@ -83,25 +77,6 @@ def romset_name(fs_name: str) -> str | None:
     """The MAME short name a file or folder name stands for, if it can be one."""
     name = compute_file_name_no_ext(fs_name.strip()).lower()
     return name if ROMSET_NAME_REGEX.fullmatch(name) else None
-
-
-def has_media(url_cover: str | None, url_screenshots: list[str] | None) -> bool:
-    """True if any of the artwork URLs is served by Arcade Database."""
-    return is_arcadedb_url(url_cover) or any(
-        is_arcadedb_url(url) for url in url_screenshots or []
-    )
-
-
-async def mark_media_pending(rom_id: int) -> None:
-    await async_cache.sadd(ARCADEDB_MEDIA_PENDING_KEY, str(rom_id))
-
-
-async def clear_media_pending(rom_id: int) -> None:
-    await async_cache.srem(ARCADEDB_MEDIA_PENDING_KEY, str(rom_id))
-
-
-async def is_media_pending(rom_id: int) -> bool:
-    return bool(await async_cache.sismember(ARCADEDB_MEDIA_PENDING_KEY, str(rom_id)))
 
 
 def clean_history(history: str) -> str:

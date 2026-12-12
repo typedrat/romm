@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// ArcadeDetails: what Arcade Database knows about a MAME romset (players,
-// controls, screen, emulation status, history), credited as the service asks.
+// ArcadeDetails: what Arcade Database knows about a MAME romset (controls,
+// screen, emulation status, history), credited as the service asks.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { RomArcadeDBMetadata } from "@/__generated__";
@@ -26,36 +26,9 @@ const EMULATION_STATUS: Record<string, { labelKey: string; tone: RTagTone }> = {
   preliminary: { labelKey: "rom.arcade-emulation-preliminary", tone: "danger" },
 };
 
-const ORIENTATION_KEYS: Record<string, string> = {
-  horizontal: "rom.arcade-orientation-horizontal",
-  vertical: "rom.arcade-orientation-vertical",
-};
-
-// nplayers.ini notation: "1P", "2P sim" (simultaneous), "2P alt" (alternating).
-const PLAYER_MODE = /^(\d+)P(?:\s+(sim|alt))?$/i;
-
-function playerMode(mode: string): string {
-  const match = PLAYER_MODE.exec(mode.trim());
-  if (!match) return mode;
-  const n = Number(match[1]);
-  const kind = match[2]?.toLowerCase();
-  if (kind === "alt") return t("rom.arcade-players-alt", { n }, n);
-  if (kind === "sim") return t("rom.arcade-players-sim", { n }, n);
-  return t("rom.arcade-players-n", { n }, n);
-}
-
 const facts = computed<Fact[]>(() => {
   const m = props.metadata;
   const out: Fact[] = [];
-
-  const players = m.player_modes
-    ? m.player_modes.split("/").map(playerMode).join(" / ")
-    : m.players
-      ? t("rom.arcade-players-n", { n: m.players }, m.players)
-      : "";
-  if (players) {
-    out.push({ key: "players", label: t("rom.player-count"), value: players });
-  }
 
   const controls = [
     m.controls,
@@ -69,13 +42,7 @@ const facts = computed<Fact[]>(() => {
     });
   }
 
-  const orientation = m.screen_orientation
-    ? ORIENTATION_KEYS[m.screen_orientation.toLowerCase()]
-    : undefined;
-  const screen = [
-    orientation ? t(orientation) : m.screen_orientation,
-    m.screen_resolution,
-  ].filter(Boolean);
+  const screen = [m.screen_orientation, m.screen_resolution].filter(Boolean);
   if (screen.length) {
     out.push({
       key: "screen",

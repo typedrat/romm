@@ -7,7 +7,6 @@ a 509 or 503 reply, so calls are serialized and pause after either.
 import http
 import json
 import math
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Final
@@ -51,21 +50,16 @@ ARCADEDB_PAUSE_KEY: Final = "romm:arcadedb:paused"
 
 _rate_limiter = RateLimiter(ARCADEDB_MAX_REQUESTS_PER_SECOND)
 _one_at_a_time = ConcurrencyLimiter(1)
-_paused_until = 0.0
 
 
 async def _pause(seconds: float) -> None:
-    global _paused_until
-    _paused_until = max(_paused_until, time.monotonic() + seconds)
     if await async_cache.ttl(ARCADEDB_PAUSE_KEY) < seconds:
         await async_cache.set(ARCADEDB_PAUSE_KEY, "1", ex=math.ceil(seconds))
 
 
 async def is_paused() -> bool:
     """True while requests are paused after the service refused one."""
-    return time.monotonic() < _paused_until or bool(
-        await async_cache.exists(ARCADEDB_PAUSE_KEY)
-    )
+    return bool(await async_cache.exists(ARCADEDB_PAUSE_KEY))
 
 
 def is_arcadedb_url(url: str | None) -> bool:
@@ -85,8 +79,7 @@ async def _pause_if_refused(status_code: int) -> bool:
         return False
     reason, seconds = reason_and_seconds
     log.warning(
-        "%s %s, pausing requests for %ss; the next scan "
-        "downloads any artwork skipped until then",
+        "%s %s, pausing requests for %ss",
         ARCADEDB_PROVIDER,
         reason,
         seconds,
@@ -95,7 +88,7 @@ async def _pause_if_refused(status_code: int) -> bool:
     return True
 
 
-class ArcadeDBPausedError(Exception):
+class ArcadeDBPausedError(httpx2.TransportError):
     """A media download was refused because requests to the service are paused."""
 
 

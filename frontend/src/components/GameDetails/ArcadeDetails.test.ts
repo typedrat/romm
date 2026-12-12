@@ -30,18 +30,15 @@ function fact(wrapper: ReturnType<typeof mount>, label: string) {
 }
 
 describe("ArcadeDetails", () => {
-  it("spells out nplayers.ini player modes", () => {
-    const wrapper = mount({ player_modes: "2P sim / 1P" });
+  it("joins the screen's orientation and resolution", () => {
+    const wrapper = mount({
+      screen_orientation: "Horizontal",
+      screen_resolution: "384x224",
+    });
 
-    expect(fact(wrapper, "rom.player-count")?.text()).toBe(
-      'rom.arcade-players-sim:{"n":2}:2 / rom.arcade-players-n:{"n":1}:1',
+    expect(fact(wrapper, "rom.arcade-screen")?.text()).toBe(
+      "Horizontal · 384x224",
     );
-  });
-
-  it("keeps a player mode it can't parse as sent", () => {
-    const wrapper = mount({ player_modes: "Non-arcade" });
-
-    expect(fact(wrapper, "rom.player-count")?.text()).toBe("Non-arcade");
   });
 
   it("tones the emulation status by how well MAME runs the set", () => {

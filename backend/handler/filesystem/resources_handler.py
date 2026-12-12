@@ -12,9 +12,6 @@ from fastapi import HTTPException, status
 from PIL import Image, ImageFile, UnidentifiedImageError
 
 from adapters.services.arcadedb import (
-    ArcadeDBPausedError,
-)
-from adapters.services.arcadedb import (
     media_download_slot as arcadedb_media_download_slot,
 )
 from adapters.services.screenscraper import media_download_slot
@@ -394,7 +391,6 @@ class FSResourcesHandler(FSHandler):
             # Handle HTTP URLs
             httpx_client = ctx_httpx_client.get()
             downloaded = False
-            arcadedb_refused = False
             try:
                 async with (
                     arcadedb_media_download_slot(url_cover) as report_arcadedb_status,
@@ -403,9 +399,7 @@ class FSResourcesHandler(FSHandler):
                     async with httpx_client.stream(
                         "GET", url_cover, timeout=timeout
                     ) as response:
-                        arcadedb_refused = await report_arcadedb_status(
-                            response.status_code
-                        )
+                        await report_arcadedb_status(response.status_code)
                         if response.status_code == status.HTTP_200_OK:
                             if not _check_content_type(response, ("image/",), "cover"):
                                 return None
@@ -417,9 +411,6 @@ class FSResourcesHandler(FSHandler):
                                 decode_gzip=True,
                             )
                             downloaded = True
-            except ArcadeDBPausedError:
-                log.debug(f"Skipped cover at {url_cover}: Arcade Database is paused")
-                arcadedb_refused = True
             except httpx2.TransportError as exc:
                 log.error(f"Unable to fetch cover at {url_cover}: {str(exc)}")
                 return None
@@ -427,11 +418,6 @@ class FSResourcesHandler(FSHandler):
                 log.error(f"Unable to write cover for {url_cover}: {str(exc)}")
                 return None
 
-            if arcadedb_refused:
-                # A cover left by an earlier URL would stop the next scan from refetching this one.
-                for path in (big_path, small_path):
-                    await self._discard_file(path)
-                return None
             if not downloaded:
                 return None
 
@@ -668,11 +654,6 @@ class FSResourcesHandler(FSHandler):
                             response, screenshot_path, f"{idx}.jpg", decode_gzip=True
                         )
                         return True
-            except ArcadeDBPausedError:
-                log.debug(
-                    f"Skipped screenshot at {url_screenhot}: Arcade Database is paused"
-                )
-                return False
             except httpx2.TransportError as exc:
                 log.error(f"Unable to fetch screenshot at {url_screenhot}: {str(exc)}")
                 return False
@@ -800,9 +781,6 @@ class FSResourcesHandler(FSHandler):
                         await self._write_response(
                             response, manual_path, f"{rom.id}.pdf", decode_gzip=True
                         )
-            except ArcadeDBPausedError:
-                log.debug(f"Skipped manual at {url_manual}: Arcade Database is paused")
-                return None
             except httpx2.TransportError as exc:
                 log.error(f"Unable to fetch manual at {url_manual}: {str(exc)}")
                 return None

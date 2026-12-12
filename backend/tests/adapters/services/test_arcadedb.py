@@ -20,7 +20,6 @@ ENDPOINT = "service_scraper.php"
 
 @pytest.fixture(autouse=True)
 def unpaused(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(arcadedb, "_paused_until", 0.0)
     monkeypatch.setattr(arcadedb._rate_limiter, "_next_slot", 0.0)
     sync_cache.delete(arcadedb.ARCADEDB_PAUSE_KEY)
     yield
@@ -74,17 +73,14 @@ async def test_query_mame_reads_an_unknown_set_as_no_match(server, status_code):
         (503, arcadedb.ARCADEDB_MAINTENANCE_PAUSE_SECONDS),
     ],
 )
-async def test_query_mame_pauses_after_the_service_refuses(
-    server, status_code, pause, monkeypatch: pytest.MonkeyPatch
-):
+async def test_query_mame_pauses_after_the_service_refuses(server, status_code, pause):
     fake, service = server
-    monkeypatch.setattr("adapters.services.arcadedb.time.monotonic", lambda: 1000.0)
     fake.replies[ENDPOINT] = [(status_code, {})]
 
     with pytest.raises(HTTPException) as exc_info:
         await service.query_mame("sf2ce")
     assert exc_info.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-    assert arcadedb._paused_until == 1000.0 + pause
+    assert pause - 5 < sync_cache.ttl(arcadedb.ARCADEDB_PAUSE_KEY) <= pause
 
     with pytest.raises(HTTPException):
         await service.query_mame("pacman")
@@ -168,11 +164,8 @@ async def test_media_download_slot_passes_other_hosts_through():
         assert arcadedb._one_at_a_time.in_flight == 0
 
 
-async def test_media_download_slot_refuses_while_paused(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    monkeypatch.setattr("adapters.services.arcadedb.time.monotonic", lambda: 1000.0)
-    monkeypatch.setattr(arcadedb, "_paused_until", 1001.0)
+async def test_media_download_slot_refuses_while_paused():
+    sync_cache.set(arcadedb.ARCADEDB_PAUSE_KEY, "1", ex=60)
 
     with pytest.raises(arcadedb.ArcadeDBPausedError):
         async with arcadedb.media_download_slot(
@@ -190,16 +183,15 @@ async def test_media_download_slot_refuses_while_paused(
     ],
 )
 async def test_media_download_slot_pauses_after_a_refused_download(
-    server, status_code, pause, monkeypatch: pytest.MonkeyPatch
+    server, status_code, pause
 ):
     fake, service = server
-    monkeypatch.setattr("adapters.services.arcadedb.time.monotonic", lambda: 1000.0)
 
     async with arcadedb.media_download_slot(
         "https://adb.arcadeitalia.net/?mame=sf2ce&type=flyer"
     ) as report_status:
         await report_status(status_code)
-    assert arcadedb._paused_until == 1000.0 + pause
+    assert pause - 5 < sync_cache.ttl(arcadedb.ARCADEDB_PAUSE_KEY) <= pause
 
     with pytest.raises(HTTPException):
         await service.query_mame("pacman")
@@ -211,21 +203,4 @@ async def test_media_download_slot_ignores_statuses_from_other_hosts():
         "https://images.igdb.com/cover.png"
     ) as report_status:
         await report_status(509)
-    assert arcadedb._paused_until == 0.0
-
-
-async def test_a_pause_outlives_the_process_that_started_it(
-    server, monkeypatch: pytest.MonkeyPatch
-):
-    fake, service = server
-    fake.replies[ENDPOINT] = [(509, {})]
-    with pytest.raises(HTTPException):
-        await service.query_mame("sf2ce")
-
-    # A later scan job's work horse starts with no pause of its own.
-    monkeypatch.setattr(arcadedb, "_paused_until", 0.0)
-
-    assert await arcadedb.is_paused()
-    with pytest.raises(HTTPException):
-        await service.query_mame("pacman")
-    assert len(fake.requests) == 1
+    assert not sync_cache.exists(arcadedb.ARCADEDB_PAUSE_KEY)

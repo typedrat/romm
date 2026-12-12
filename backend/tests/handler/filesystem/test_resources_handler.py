@@ -1915,27 +1915,6 @@ class TestDiskFullHandling:
         assert not target.exists()
 
     @pytest.mark.asyncio
-    async def test_store_cover_drops_the_old_cover_while_arcadedb_is_paused(
-        self, handler: FSResourcesHandler, rom: Rom, tmp_path
-    ):
-        handler.base_path = tmp_path
-        cover_dir = tmp_path / "roms/1/1/cover"
-        cover_dir.mkdir(parents=True)
-        for name in ("big.png", "small.png"):
-            (cover_dir / name).write_bytes(b"another provider's cover")
-
-        with (
-            patch("adapters.services.arcadedb.is_paused", return_value=True),
-            patch("handler.filesystem.resources_handler.ctx_httpx_client"),
-        ):
-            await handler._store_cover(
-                rom, "https://adb.arcadeitalia.net/?mame=sf2ce&type=flyer"
-            )
-
-        assert not (cover_dir / "big.png").exists()
-        assert not (cover_dir / "small.png").exists()
-
-    @pytest.mark.asyncio
     async def test_store_cover_keeps_existing_file_when_refresh_dies(
         self, handler: FSResourcesHandler, rom: Rom, tmp_path
     ):

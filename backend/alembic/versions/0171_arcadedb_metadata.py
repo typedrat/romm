@@ -31,24 +31,6 @@ depends_on = None
 
 ARCADEDB_ID_COLUMN = "arcadedb_id"
 ARCADEDB_ID_INDEX = "idx_roms_arcadedb_id"
-BATCH_SIZE = 1000
-
-# roms_facets mirrors and virtual collection types fed by the chains Arcade
-# Database joined, which a downgrade has to bring back in line.
-_FACET_COLUMNS = [
-    ("genres", "generated_genres"),
-    ("companies", "generated_companies"),
-    ("franchises", "generated_franchises"),
-    ("player_count", "generated_player_count"),
-]
-_VC_TYPES = [
-    ("genre", "generated_genres"),
-    ("company", "generated_companies"),
-    ("franchise", "generated_franchises"),
-]
-_VC_TABLE = "virtual_collection_roms"
-_VC_NAME_MAX_LENGTH = 400
-_VC_COLUMNS = "rom_id, type, name, path_cover_s, path_cover_l, created_at, updated_at"
 
 # The columns the triggers mirror into roms_facets, as 0169 lists them and in its order.
 _BASE_MIRRORED_COLUMNS = [
@@ -126,75 +108,6 @@ END $$
         op.execute(f"CREATE TRIGGER {name} {timing} ON roms\nFOR EACH ROW\n{body}")
 
 
-def _matched_rom_ids(conn: sa.Connection) -> list[int]:
-    if ARCADEDB_ID_COLUMN not in column_names(conn, "roms"):
-        return []
-    roms = sa.table("roms", sa.column("id"), sa.column(ARCADEDB_ID_COLUMN))
-    matched = sa.select(roms.c.id).where(roms.c[ARCADEDB_ID_COLUMN].is_not(None))
-    return list(conn.execute(matched).scalars())
-
-
-def _vc_rows(pg: bool, ids: str) -> str:
-    """The virtual collection membership rows for the given ROMs, in 0112's shape."""
-    branches = []
-    for type_, column in _VC_TYPES:
-        if pg:
-            array = (
-                f"CASE WHEN jsonb_typeof(r.{column}) = 'array' "
-                f"THEN r.{column} ELSE '[]'::jsonb END"
-            )
-            source = f"roms r CROSS JOIN LATERAL jsonb_array_elements_text({array}) AS j(value)"
-        else:
-            source = (
-                f"roms r CROSS JOIN JSON_TABLE(r.{column}, '$[*]' "
-                f"COLUMNS (value TEXT PATH '$')) j"
-            )
-        branches.append(
-            f"SELECT DISTINCT r.id, '{type_}', LEFT(j.value, {_VC_NAME_MAX_LENGTH}), "  # nosec B608
-            f"r.path_cover_s, r.path_cover_l, NOW(), NOW()\n"
-            f"FROM {source}\n"
-            f"WHERE r.id IN ({ids}) AND j.value IS NOT NULL AND j.value != ''"
-        )
-    return "\nUNION ALL\n".join(branches)
-
-
-def _resync(pg: bool, rom_ids: list[int]) -> None:
-    """Re-mirror roms_facets and virtual collections for the given ROMs.
-
-    Their triggers only fire on a write to `roms`, and rebuilding a generated
-    column is not one.
-    """
-    types = ", ".join(f"'{type_}'" for type_, _ in _VC_TYPES)
-    insert = "INSERT INTO" if pg else "INSERT IGNORE INTO"
-    conflict = "\nON CONFLICT DO NOTHING" if pg else ""
-    for start in range(0, len(rom_ids), BATCH_SIZE):
-        ids = ", ".join(
-            str(int(rom_id)) for rom_id in rom_ids[start : start + BATCH_SIZE]
-        )
-        if pg:
-            assignments = ", ".join(
-                f"{facet} = r.{generated}" for facet, generated in _FACET_COLUMNS
-            )
-            op.execute(
-                f"UPDATE roms_facets f SET {assignments} "  # nosec B608
-                f"FROM roms r WHERE r.id = f.rom_id AND r.id IN ({ids})"
-            )
-        else:
-            assignments = ", ".join(
-                f"f.{facet} = r.{generated}" for facet, generated in _FACET_COLUMNS
-            )
-            op.execute(
-                f"UPDATE roms_facets f JOIN roms r ON r.id = f.rom_id "  # nosec B608
-                f"SET {assignments} WHERE r.id IN ({ids})"
-            )
-        op.execute(
-            f"DELETE FROM {_VC_TABLE} WHERE type IN ({types}) AND rom_id IN ({ids})"  # nosec B608
-        )
-        op.execute(
-            f"{insert} {_VC_TABLE} ({_VC_COLUMNS})\n{_vc_rows(pg, ids)}{conflict}"  # nosec B608
-        )
-
-
 def upgrade() -> None:
     conn = op.get_bind()
 
@@ -218,11 +131,20 @@ def upgrade() -> None:
 def downgrade() -> None:
     conn = op.get_bind()
     pg = is_postgresql(conn)
-    rom_ids = _matched_rom_ids(conn)
+
+    # Clear Arcade Database with a real write so the triggers re-mirror roms_facets
+    # and the virtual collections; rebuilding a generated column fires no trigger.
+    present = column_names(conn, "roms")
+    if {ARCADEDB_ID_COLUMN, ARCADEDB_METADATA_COLUMN} <= present:
+        op.execute(
+            f"UPDATE roms SET {ARCADEDB_ID_COLUMN} = NULL, "  # nosec B608
+            f"{ARCADEDB_METADATA_COLUMN} = NULL "
+            f"WHERE {ARCADEDB_ID_COLUMN} IS NOT NULL "
+            f"OR {ARCADEDB_METADATA_COLUMN} IS NOT NULL"
+        )
 
     _rebuild_triggers(pg, _BASE_MIRRORED_COLUMNS)
     op.drop_index(ARCADEDB_ID_INDEX, "roms", if_exists=True)
-    present = column_names(conn, "roms")
     # One ALTER TABLE takes Arcade Database out of the chains and drops its
     # columns, since each one copies the whole roms table.
     rebuild_generated_columns(
@@ -235,7 +157,6 @@ def downgrade() -> None:
         ],
         view_columns=ROMS_METADATA_VIEW_COLUMNS,
     )
-    _resync(pg, rom_ids)
 
     # MySQL has no DROP COLUMN IF EXISTS.
     if ARCADEDB_ID_COLUMN in column_names(conn, "roms_facets"):
