@@ -972,6 +972,7 @@ def drop_roms_columns(conn: sa.Connection) -> None:
             _fed_columns(pg, steam=False, arcadedb=False),
             sorted(INHERITED_COLUMNS - {PLAYER_COUNT_COLUMN}),
         )
+        # The unset flags are not inherited, so they are dropped rather than restored.
         if column.name in INHERITED_COLUMNS
         and column.name in present
         and _reads_late(present[column.name])

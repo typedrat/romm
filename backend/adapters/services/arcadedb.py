@@ -107,8 +107,8 @@ def _ignore_status(status_code: int) -> bool:
 async def media_download_slot(url: str) -> AsyncIterator[Callable[[int], bool]]:
     """Hold the request slot for a media download, yielding a function to report its status to.
 
-    Its images are served by the same server as its API, so they wait their
-    turn behind API calls and share its pauses. Other URLs pass straight through.
+    Arcade Database serves its images from its API server, so they share its
+    slot and pauses. Other URLs pass straight through.
 
     Raises:
         ArcadeDBPausedError: Requests to Arcade Database are paused.
