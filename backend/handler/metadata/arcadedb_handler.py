@@ -1,17 +1,11 @@
-"""Arcade Database (adb.arcadeitalia.net) by motoschifo, matched by MAME romset short name.
+"""Arcade Database (adb.arcadeitalia.net) by motoschifo, matched by MAME romset short name."""
 
-Replies are cached in Redis, unknown names included, so a rescan asks again only
-once the entry expires.
-"""
-
-import json
 import re
-from typing import Final, NotRequired, TypedDict, cast
+from typing import Final, NotRequired, TypedDict
 
 from adapters.services.arcadedb import ARCADEDB_BASE_URL, ArcadeDBService
 from adapters.services.arcadedb_types import ArcadeDBGame
 from config import ARCADEDB_API_ENABLED
-from handler.redis_handler import async_cache
 from logger.logger import log
 from models.base import compute_file_name_no_ext, compute_file_name_no_tags
 from models.rom import ARCADEDB_ID_MAX_LENGTH
@@ -25,11 +19,6 @@ ARCADEDB_PLATFORMS: Final = MAME_SHORTNAME_PLATFORMS
 # MAME short names are lowercase letters, digits and underscores. Anything
 # else can't be a romset, so it never costs a request.
 ROMSET_NAME_REGEX: Final = re.compile(rf"^[a-z0-9_]{{1,{ARCADEDB_ID_MAX_LENGTH}}}$")
-
-ARCADEDB_CACHE_KEY: Final = "romm:arcadedb:{game_name}"
-ARCADEDB_CACHE_TTL_SECONDS: Final = 30 * 24 * 60 * 60
-# Stored for a name the service doesn't know, so it isn't asked again.
-_MISS: Final = "{}"
 
 ARCADEDB_HEARTBEAT_ROMSET: Final = "pacman"
 
@@ -178,23 +167,6 @@ class ArcadeDBHandler(MetadataHandler):
 
         return await self._heartbeat("Arcade Database API", probe)
 
-    async def _query(self, game_name: str) -> ArcadeDBGame | None:
-        key = ARCADEDB_CACHE_KEY.format(game_name=game_name)
-        cached = await async_cache.get(key)
-        if cached is not None:
-            try:
-                stored = json.loads(cached)
-            except ValueError:
-                stored = None
-            if isinstance(stored, dict):
-                return cast(ArcadeDBGame, stored) if stored else None
-
-        game = await self.service.query_mame(game_name)
-        await async_cache.set(
-            key, json.dumps(game) if game else _MISS, ex=ARCADEDB_CACHE_TTL_SECONDS
-        )
-        return game
-
     async def get_rom_by_id(self, arcadedb_id: str) -> ArcadeDBRom:
         """Look a romset up by its MAME short name."""
         if not self.is_enabled():
@@ -202,7 +174,7 @@ class ArcadeDBHandler(MetadataHandler):
         game_name = romset_name(arcadedb_id)
         if not game_name:
             return ArcadeDBRom(arcadedb_id=None)
-        game = await self._query(game_name)
+        game = await self.service.query_mame(game_name)
         if not game:
             log.debug("Arcade Database has no romset named %s", game_name)
             return ArcadeDBRom(arcadedb_id=None)

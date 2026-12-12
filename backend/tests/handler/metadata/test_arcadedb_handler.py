@@ -1,4 +1,3 @@
-import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -8,13 +7,11 @@ from adapters.services.arcadedb import ARCADEDB_PROVIDER
 from adapters.services.arcadedb_types import ArcadeDBGame
 from adapters.services.provider_http import unavailable
 from handler.metadata.arcadedb_handler import (
-    ARCADEDB_CACHE_KEY,
     ArcadeDBHandler,
     build_arcadedb_rom,
     history_summary,
     romset_name,
 )
-from handler.redis_handler import async_cache
 
 SF2CE: ArcadeDBGame = {
     "game_name": "sf2ce",
@@ -134,10 +131,6 @@ async def handler():
         handler = ArcadeDBHandler()
         handler.service.query_mame = AsyncMock(return_value=SF2CE)  # type: ignore[method-assign]
         yield handler
-    await async_cache.delete(
-        ARCADEDB_CACHE_KEY.format(game_name="sf2ce"),
-        ARCADEDB_CACHE_KEY.format(game_name="notaset"),
-    )
 
 
 async def test_get_rom_matches_a_romset_on_an_arcade_platform(handler):
@@ -159,31 +152,24 @@ async def test_get_rom_skips_a_name_that_cannot_be_a_romset(handler):
     handler.service.query_mame.assert_not_awaited()
 
 
-async def test_get_rom_by_id_reads_a_cached_reply(handler):
-    await handler.get_rom_by_id("sf2ce")
+async def test_get_rom_by_id_looks_up_the_lowercase_name(handler):
     rom = await handler.get_rom_by_id("SF2CE")
 
     assert rom["arcadedb_id"] == "sf2ce"
-    handler.service.query_mame.assert_awaited_once()
+    handler.service.query_mame.assert_awaited_once_with("sf2ce")
 
 
-async def test_get_rom_by_id_does_not_ask_again_for_an_unknown_set(handler):
+async def test_get_rom_by_id_is_no_match_for_an_unknown_set(handler):
     handler.service.query_mame.return_value = None
 
     assert await handler.get_rom_by_id("notaset") == {"arcadedb_id": None}
-    assert await handler.get_rom_by_id("notaset") == {"arcadedb_id": None}
-    handler.service.query_mame.assert_awaited_once()
-    cached = await async_cache.get(ARCADEDB_CACHE_KEY.format(game_name="notaset"))
-    assert cached is not None
-    assert json.loads(cached) == {}
 
 
-async def test_get_rom_by_id_does_not_cache_a_failed_lookup(handler):
+async def test_get_rom_by_id_raises_when_the_lookup_fails(handler):
     handler.service.query_mame.side_effect = unavailable(ARCADEDB_PROVIDER)
 
     with pytest.raises(HTTPException):
         await handler.get_rom_by_id("sf2ce")
-    assert await async_cache.get(ARCADEDB_CACHE_KEY.format(game_name="sf2ce")) is None
 
 
 async def test_get_rom_by_id_does_nothing_when_disabled():

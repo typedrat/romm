@@ -141,8 +141,7 @@ class ArcadeDBService:
             body = await self._get(url)
         if body is None:
             return None
-        # An unreadable reply is a fault on the service's side, not a no-match,
-        # so it must not be cached as one.
+        # An unreadable reply is a fault on the service's side, not a no-match.
         try:
             response = parse_response(
                 ArcadeDBResponse, body, source=f"{ARCADEDB_PROVIDER} query_mame"
