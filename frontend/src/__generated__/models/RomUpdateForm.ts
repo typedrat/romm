@@ -60,6 +60,10 @@ export type RomUpdateForm = {
      */
     steam_id?: (string | null);
     /**
+     * GOG product ID.
+     */
+    gog_id?: (string | null);
+    /**
      * Arcade Database ID, a MAME romset's short name.
      */
     arcadedb_id?: (string | null);
@@ -111,6 +115,10 @@ export type RomUpdateForm = {
      * Raw Steam metadata, as a JSON string.
      */
     raw_steam_metadata?: (string | null);
+    /**
+     * Raw GOG metadata, as a JSON string.
+     */
+    raw_gog_metadata?: (string | null);
     /**
      * Raw Arcade Database metadata, as a JSON string.
      */

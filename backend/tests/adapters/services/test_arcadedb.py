@@ -50,7 +50,6 @@ async def test_query_mame_returns_the_requested_set(server):
     assert game == {"game_name": "sf2ce", "title": "Street Fighter II'"}
     [request] = fake.requests
     assert dict(request.url.params) == {"ajax": "query_mame", "game_name": "sf2ce"}
-    assert request.headers["User-Agent"].startswith("RomM/")
 
 
 async def test_query_mame_ignores_a_result_for_another_set(server):

@@ -41,6 +41,7 @@ scan:
       - "hasheous" # Hasheous
       - "flashpoint" # Flashpoint Project
       - "steam" # Steam (PC platforms only)
+      - "gog" # GOG (PC platforms only)
       - "hltb" # HowLongToBeat
       - "arcadedb" # Arcade Database (arcade platforms only, lowest priority)
     artwork: # Cover art and screenshots
@@ -53,6 +54,7 @@ scan:
       - "hasheous" # Hasheous
       - "flashpoint" # Flashpoint Project
       - "steam" # Steam (PC platforms only)
+      - "gog" # GOG (PC platforms only)
       - "hltb" # HowLongToBeat
       - "arcadedb" # Arcade Database (arcade platforms only)
   # Media assets to download
