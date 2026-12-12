@@ -400,7 +400,9 @@ class FSResourcesHandler(FSHandler):
                     async with httpx_client.stream(
                         "GET", url_cover, timeout=timeout
                     ) as response:
-                        arcadedb_refused = report_arcadedb_status(response.status_code)
+                        arcadedb_refused = await report_arcadedb_status(
+                            response.status_code
+                        )
                         if response.status_code == status.HTTP_200_OK:
                             if not _check_content_type(response, ("image/",), "cover"):
                                 return None
@@ -654,7 +656,7 @@ class FSResourcesHandler(FSHandler):
                         "GET", url_screenhot, timeout=timeout
                     ) as response,
                 ):
-                    report_arcadedb_status(response.status_code)
+                    await report_arcadedb_status(response.status_code)
                     if response.status_code == status.HTTP_200_OK:
                         if not _check_content_type(response, ("image/",), "screenshot"):
                             return False
@@ -779,7 +781,7 @@ class FSResourcesHandler(FSHandler):
                     media_download_slot(url_manual) as timeout,
                     httpx_client.stream("GET", url_manual, timeout=timeout) as response,
                 ):
-                    report_arcadedb_status(response.status_code)
+                    await report_arcadedb_status(response.status_code)
                     if response.status_code == status.HTTP_200_OK:
                         if not _check_content_type(
                             response,

@@ -2403,7 +2403,7 @@ async def update_rom(
                 if (
                     is_arcadedb_url(url_cover)
                     and not path_cover_l
-                    and arcadedb_is_paused()
+                    and await arcadedb_is_paused()
                 ):
                     await mark_arcadedb_media_pending(rom.id)
             except ValidationError as e:

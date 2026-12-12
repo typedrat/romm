@@ -8,7 +8,7 @@ import http
 import json
 import math
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Final
 from urllib.parse import urlparse
@@ -19,7 +19,7 @@ import yarl
 from adapters.services.arcadedb_types import ArcadeDBGame, ArcadeDBResponse
 from adapters.services.provider_http import send_request, unavailable
 from adapters.services.response_validation import parse_response
-from handler.redis_handler import sync_cache
+from handler.redis_handler import async_cache
 from logger.logger import log
 from utils.rate_limiter import ConcurrencyLimiter, RateLimiter
 
@@ -54,17 +54,17 @@ _one_at_a_time = ConcurrencyLimiter(1)
 _paused_until = 0.0
 
 
-def _pause(seconds: float) -> None:
+async def _pause(seconds: float) -> None:
     global _paused_until
     _paused_until = max(_paused_until, time.monotonic() + seconds)
-    if sync_cache.ttl(ARCADEDB_PAUSE_KEY) < seconds:
-        sync_cache.set(ARCADEDB_PAUSE_KEY, "1", ex=math.ceil(seconds))
+    if await async_cache.ttl(ARCADEDB_PAUSE_KEY) < seconds:
+        await async_cache.set(ARCADEDB_PAUSE_KEY, "1", ex=math.ceil(seconds))
 
 
-def is_paused() -> bool:
+async def is_paused() -> bool:
     """True while requests are paused after the service refused one."""
     return time.monotonic() < _paused_until or bool(
-        sync_cache.exists(ARCADEDB_PAUSE_KEY)
+        await async_cache.exists(ARCADEDB_PAUSE_KEY)
     )
 
 
@@ -78,7 +78,7 @@ def is_arcadedb_url(url: str | None) -> bool:
         return False
 
 
-def _pause_if_refused(status_code: int) -> bool:
+async def _pause_if_refused(status_code: int) -> bool:
     """Start a pause if the reply says the service can't take more requests."""
     reason_and_seconds = _REFUSAL_PAUSES.get(status_code)
     if reason_and_seconds is None:
@@ -91,7 +91,7 @@ def _pause_if_refused(status_code: int) -> bool:
         reason,
         seconds,
     )
-    _pause(seconds)
+    await _pause(seconds)
     return True
 
 
@@ -99,12 +99,14 @@ class ArcadeDBPausedError(Exception):
     """A media download was refused because requests to the service are paused."""
 
 
-def _ignore_status(status_code: int) -> bool:
+async def _ignore_status(status_code: int) -> bool:
     return False
 
 
 @asynccontextmanager
-async def media_download_slot(url: str) -> AsyncIterator[Callable[[int], bool]]:
+async def media_download_slot(
+    url: str,
+) -> AsyncIterator[Callable[[int], Awaitable[bool]]]:
     """Hold the request slot for a media download, yielding a function to report its status to.
 
     Arcade Database serves its images from its API server, so they share its
@@ -118,7 +120,7 @@ async def media_download_slot(url: str) -> AsyncIterator[Callable[[int], bool]]:
         return
 
     async with _one_at_a_time:
-        if is_paused():
+        if await is_paused():
             raise ArcadeDBPausedError(f"{ARCADEDB_PROVIDER} requests are paused")
         await _rate_limiter.acquire()
         yield _pause_if_refused
@@ -140,7 +142,7 @@ class ArcadeDBService:
         """
         url = self.url.with_query(ajax="query_mame", game_name=game_name)
         async with _one_at_a_time:
-            if is_paused():
+            if await is_paused():
                 raise unavailable(ARCADEDB_PROVIDER)
             await _rate_limiter.acquire()
             body = await self._get(url)
@@ -176,7 +178,7 @@ class ArcadeDBService:
                 http.HTTPStatus.NOT_FOUND,
             ):
                 return None
-            if _pause_if_refused(res.status_code):
+            if await _pause_if_refused(res.status_code):
                 raise unavailable(ARCADEDB_PROVIDER)
             res.raise_for_status()
             return res.content

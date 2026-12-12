@@ -597,11 +597,11 @@ MEDIA_PROVIDERS: Final[tuple[tuple[str, str, Callable[[str], str] | None], ...]]
 )
 
 
-def _arcadedb_media_skipped(
+async def _arcadedb_media_skipped(
     rom: Rom, path_cover_l: str | None, path_screenshots: list[str]
 ) -> bool:
     """True if Arcade Database artwork is missing while its requests are paused."""
-    if not arcadedb_is_paused():
+    if not await arcadedb_is_paused():
         return False
     url_screenshots = rom.url_screenshots or []
     return bool(
@@ -722,7 +722,7 @@ async def download_rom_resources(
         await fs_resource_handler.remove_screenshots_past(
             added_rom, len(url_screenshots)
         )
-    if not isinstance(paths, BaseException) and _arcadedb_media_skipped(
+    if not isinstance(paths, BaseException) and await _arcadedb_media_skipped(
         added_rom, path_cover_l, path_screenshots
     ):
         await mark_arcadedb_media_pending(added_rom.id)

@@ -199,7 +199,7 @@ async def test_media_download_slot_pauses_after_a_refused_download(
     async with arcadedb.media_download_slot(
         "https://adb.arcadeitalia.net/?mame=sf2ce&type=flyer"
     ) as report_status:
-        report_status(status_code)
+        await report_status(status_code)
     assert arcadedb._paused_until == 1000.0 + pause
 
     with pytest.raises(HTTPException):
@@ -211,7 +211,7 @@ async def test_media_download_slot_ignores_statuses_from_other_hosts():
     async with arcadedb.media_download_slot(
         "https://images.igdb.com/cover.png"
     ) as report_status:
-        report_status(509)
+        await report_status(509)
     assert arcadedb._paused_until == 0.0
 
 
@@ -226,7 +226,7 @@ async def test_a_pause_outlives_the_process_that_started_it(
     # A later scan job's work horse starts with no pause of its own.
     monkeypatch.setattr(arcadedb, "_paused_until", 0.0)
 
-    assert arcadedb.is_paused()
+    assert await arcadedb.is_paused()
     with pytest.raises(HTTPException):
         await service.query_mame("pacman")
     assert len(fake.requests) == 1
