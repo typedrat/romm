@@ -42,6 +42,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.responses import FileResponse
 
+from adapters.services.arcadedb import is_arcadedb_url
+from adapters.services.arcadedb import is_paused as arcadedb_is_paused
 from adapters.services.sigil import SWITCH_PLATFORM_SLUGS
 from config import (
     DEV_MODE,
@@ -117,6 +119,9 @@ from handler.metadata import (
     meta_steam_handler,
     meta_upc_handler,
     scene_id_or_none,
+)
+from handler.metadata.arcadedb_handler import (
+    mark_media_pending as mark_arcadedb_media_pending,
 )
 from handler.metadata.launchbox_handler.media import (
     RECOGNIZED_VIDEO_EXTENSIONS,
@@ -2395,6 +2400,12 @@ async def update_rom(
                 # that actually changed counts as a handover back to providers.
                 if url_cover and url_cover != rom.url_cover:
                     locked_fields.discard("url_cover")
+                if (
+                    is_arcadedb_url(url_cover)
+                    and not path_cover_l
+                    and arcadedb_is_paused()
+                ):
+                    await mark_arcadedb_media_pending(rom.id)
             except ValidationError as e:
                 log.error(f"Invalid cover URL in update_rom: {str(e)}")
                 raise HTTPException(status_code=400, detail=str(e)) from e

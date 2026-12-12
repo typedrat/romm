@@ -12,6 +12,7 @@ from tests.adapters.services.scripted_server import (
 
 from adapters.services import arcadedb, response_validation
 from adapters.services.arcadedb import ArcadeDBService
+from handler.redis_handler import sync_cache
 from utils.context import ctx_httpx_client, set_context_var
 
 ENDPOINT = "service_scraper.php"
@@ -21,6 +22,9 @@ ENDPOINT = "service_scraper.php"
 def unpaused(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(arcadedb, "_paused_until", 0.0)
     monkeypatch.setattr(arcadedb._rate_limiter, "_next_slot", 0.0)
+    sync_cache.delete(arcadedb.ARCADEDB_PAUSE_KEY)
+    yield
+    sync_cache.delete(arcadedb.ARCADEDB_PAUSE_KEY)
 
 
 @pytest_asyncio.fixture
@@ -209,3 +213,20 @@ async def test_media_download_slot_ignores_statuses_from_other_hosts():
     ) as report_status:
         report_status(509)
     assert arcadedb._paused_until == 0.0
+
+
+async def test_a_pause_outlives_the_process_that_started_it(
+    server, monkeypatch: pytest.MonkeyPatch
+):
+    fake, service = server
+    fake.replies[ENDPOINT] = [(509, {})]
+    with pytest.raises(HTTPException):
+        await service.query_mame("sf2ce")
+
+    # A later scan job's work horse starts with no pause of its own.
+    monkeypatch.setattr(arcadedb, "_paused_until", 0.0)
+
+    assert arcadedb.is_paused()
+    with pytest.raises(HTTPException):
+        await service.query_mame("pacman")
+    assert len(fake.requests) == 1

@@ -391,6 +391,7 @@ class FSResourcesHandler(FSHandler):
             # Handle HTTP URLs
             httpx_client = ctx_httpx_client.get()
             downloaded = False
+            arcadedb_refused = False
             try:
                 async with (
                     arcadedb_media_download_slot(url_cover) as report_arcadedb_status,
@@ -399,7 +400,7 @@ class FSResourcesHandler(FSHandler):
                     async with httpx_client.stream(
                         "GET", url_cover, timeout=timeout
                     ) as response:
-                        report_arcadedb_status(response.status_code)
+                        arcadedb_refused = report_arcadedb_status(response.status_code)
                         if response.status_code == status.HTTP_200_OK:
                             if not _check_content_type(response, ("image/",), "cover"):
                                 return None
@@ -413,7 +414,7 @@ class FSResourcesHandler(FSHandler):
                             downloaded = True
             except ArcadeDBPausedError:
                 log.debug(f"Skipped cover at {url_cover}: Arcade Database is paused")
-                return None
+                arcadedb_refused = True
             except httpx2.TransportError as exc:
                 log.error(f"Unable to fetch cover at {url_cover}: {str(exc)}")
                 return None
@@ -421,6 +422,11 @@ class FSResourcesHandler(FSHandler):
                 log.error(f"Unable to write cover for {url_cover}: {str(exc)}")
                 return None
 
+            if arcadedb_refused:
+                # A cover left by an earlier URL would stop the next scan refetching this one.
+                for path in (big_path, small_path):
+                    await self._discard_file(path)
+                return None
             if not downloaded:
                 return None
 

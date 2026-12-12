@@ -6,6 +6,7 @@ replies, so calls are serialized and pause after either.
 
 import http
 import json
+import math
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ import yarl
 from adapters.services.arcadedb_types import ArcadeDBGame, ArcadeDBResponse
 from adapters.services.provider_http import send_request, unavailable
 from adapters.services.response_validation import parse_response
+from handler.redis_handler import sync_cache
 from logger.logger import log
 from utils.rate_limiter import ConcurrencyLimiter, RateLimiter
 
@@ -34,6 +36,9 @@ ARCADEDB_BANDWIDTH_PAUSE_SECONDS: Final[float] = 60 * 60
 ARCADEDB_MAINTENANCE_PAUSE_SECONDS: Final[float] = 5 * 60
 _BANDWIDTH_LIMIT_EXCEEDED: Final = 509
 
+# Each scan job runs in its own work horse, so a pause is shared through Redis.
+ARCADEDB_PAUSE_KEY: Final = "romm:arcadedb:paused"
+
 _rate_limiter = RateLimiter(ARCADEDB_MAX_REQUESTS_PER_SECOND)
 _one_at_a_time = ConcurrencyLimiter(1)
 _paused_until = 0.0
@@ -42,11 +47,15 @@ _paused_until = 0.0
 def _pause(seconds: float) -> None:
     global _paused_until
     _paused_until = max(_paused_until, time.monotonic() + seconds)
+    if sync_cache.ttl(ARCADEDB_PAUSE_KEY) < seconds:
+        sync_cache.set(ARCADEDB_PAUSE_KEY, "1", ex=math.ceil(seconds))
 
 
 def is_paused() -> bool:
     """True while requests are paused after the service refused one."""
-    return time.monotonic() < _paused_until
+    return time.monotonic() < _paused_until or bool(
+        sync_cache.exists(ARCADEDB_PAUSE_KEY)
+    )
 
 
 def is_arcadedb_url(url: str | None) -> bool:

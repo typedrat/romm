@@ -4,7 +4,7 @@ from base64 import b64decode
 from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import Any, cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import unquote
 
 import pytest
@@ -23,7 +23,11 @@ from handler.database import db_collection_handler, db_rom_handler
 from handler.database.rom_filters import RomFiltersDict
 from handler.filesystem.resources_handler import FSResourcesHandler
 from handler.filesystem.roms_handler import FSRomsHandler
-from handler.metadata.arcadedb_handler import ArcadeDBHandler, ArcadeDBRom
+from handler.metadata.arcadedb_handler import (
+    ARCADEDB_MEDIA_PENDING_KEY,
+    ArcadeDBHandler,
+    ArcadeDBRom,
+)
 from handler.metadata.csdb_handler import CsdbHandler
 from handler.metadata.demozoo_handler import DemozooHandler
 from handler.metadata.flashpoint_handler import FlashpointHandler, FlashpointRom
@@ -40,6 +44,7 @@ from handler.metadata.ss_handler import (
     SSRom,
 )
 from handler.metadata.steam_handler import SteamHandler, SteamRom
+from handler.redis_handler import sync_cache
 from models.collection import Collection, SmartCollection
 from models.permission import PermEntity
 from models.platform import Platform
@@ -3211,6 +3216,37 @@ class TestUpdateMetadataIDs:
         assert body["arcadedb_id"] == "sf2ce"
         assert body["arcadedb_metadata"]["emulation_status"] == "GOOD"
         get_rom_by_id_mock.assert_called_once_with("SF2CE")
+
+    @patch.object(
+        ArcadeDBHandler,
+        "get_rom_by_id",
+        return_value=ArcadeDBRom(
+            arcadedb_id="sf2ce",
+            url_cover="https://adb.arcadeitalia.net/?mame=sf2ce&type=flyer",
+        ),
+    )
+    @patch.object(FSResourcesHandler, "get_cover", return_value=(None, None))
+    @patch("endpoints.roms.arcadedb_is_paused", return_value=True)
+    def test_update_rom_marks_an_arcadedb_cover_skipped_while_paused(
+        self,
+        _paused: MagicMock,
+        _get_cover: AsyncMock,
+        _get_rom_by_id: AsyncMock,
+        client: TestClient,
+        access_token: str,
+        rom: Rom,
+    ):
+        sync_cache.delete(ARCADEDB_MEDIA_PENDING_KEY)
+
+        response = client.put(
+            f"/api/roms/{rom.id}",
+            headers={"Authorization": f"Bearer {access_token}"},
+            data={"arcadedb_id": "sf2ce"},
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+        assert sync_cache.sismember(ARCADEDB_MEDIA_PENDING_KEY, str(rom.id))
+        sync_cache.delete(ARCADEDB_MEDIA_PENDING_KEY)
 
     @patch.object(
         ArcadeDBHandler, "get_rom_by_id", return_value=ArcadeDBRom(arcadedb_id=None)
